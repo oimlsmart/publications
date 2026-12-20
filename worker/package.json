@@ -1,0 +1,11 @@
+{
+  "name": "oiml-publications-worker",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker API for the OIML publications archive",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "ingest": "node scripts/ingest.mjs",
+    "upload-pdfs": "node scripts/upload-pdfs.mjs"
+  }
+}
