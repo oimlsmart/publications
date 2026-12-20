@@ -4,7 +4,7 @@ import vue from '@astrojs/vue'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  site: 'https://oimlsmart.github.io',
+  site: 'https://www.oimlsmart.org',
   base: '/publications',
   output: 'static',
   integrations: [sitemap(), vue()],
