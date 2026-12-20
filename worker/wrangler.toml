@@ -1,0 +1,27 @@
+name = "oiml-publications-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-20"
+workers_dev = true
+
+# Deployment placeholders. Create the resources first (owner-gated):
+#   npx wrangler d1 create oiml-publications
+#   npx wrangler r2 bucket create oiml-publications-pdfs
+# then replace REPLACE_WITH_D1_DATABASE_ID with the id printed by D1.
+[[d1_databases]]
+binding = "DB"
+database_name = "oiml-publications"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "PDFS"
+bucket_name = "oiml-publications-pdfs"
+
+# The worker is mounted at the zone root of its own host. The custom-domain
+# route is owner-gated (DNS + credentials); uncomment and choose the final
+# hostname once approved:
+# routes = [
+#   { pattern = "publications-api.oimlsmart.org", custom_domain = true },
+# ]
+
+[observability]
+enabled = true
