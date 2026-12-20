@@ -1,7 +1,7 @@
 # OIML Publications Browser
 
 Static Astro site that powers the public archive at
-**<https://oimlsmart.github.io/publications/>**.
+**<https://www.oimlsmart.org/publications/>**.
 
 ## What this is
 
