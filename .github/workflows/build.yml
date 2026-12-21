@@ -64,6 +64,17 @@ jobs:
         with:
           path: site/dist
 
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Worker tests
+        working-directory: worker
+        run: npm test
+
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main'

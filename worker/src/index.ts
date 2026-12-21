@@ -22,6 +22,8 @@ import {
 } from './serialize.ts'
 import { processMcpPayload } from './mcp.ts'
 import { SCHEMA_ID, SERVICE_NAME, SERVICE_VERSION } from './config.ts'
+import openapi from '../openapi.json' with { type: 'json' }
+import mcpServerCard from '../mcp-server-card.json' with { type: 'json' }
 
 export interface Env {
   DB?: D1DatabaseLike
@@ -265,6 +267,16 @@ export async function handleRequest(
 
   const url = new URL(request.url)
   const path = normalizePath(url.pathname)
+
+  if (path === '/openapi.json') {
+    if (method !== 'GET') return methodNotAllowed('GET, HEAD')
+    return jsonResponse(openapi)
+  }
+
+  if (path === '/.well-known/mcp') {
+    if (method !== 'GET') return methodNotAllowed('GET, HEAD')
+    return jsonResponse(mcpServerCard)
+  }
 
   if (path === '/healthz') {
     if (method !== 'GET') return methodNotAllowed('GET, HEAD')

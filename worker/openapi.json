@@ -1,0 +1,185 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OIML Publications API",
+    "version": "1.0.0",
+    "summary": "Read-only API over the OIML publications archive",
+    "description": "D1-backed read API over the OIML publications archive (series, editions, parts and instances): free-text and facet search, section structural summaries in JSON / JSON-LD / Turtle / BibTeX / RIS, and an MCP endpoint (search_publications, get_publication).",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://publications.oimlsmart.org",
+      "description": "Publications Worker custom domain (planned)"
+    },
+    {
+      "url": "https://www.oimlsmart.org/publications",
+      "description": "Front-door route"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "summary": "Service health and storage backend",
+        "responses": {
+          "200": {
+            "description": "Service health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string" },
+                    "service": { "type": "string", "const": "oiml-publications-api" },
+                    "version": { "type": "string" },
+                    "schema": { "type": "string", "const": "oiml-publications-api/2" },
+                    "storage": { "type": "string", "enum": ["d1", "memory", "unconfigured"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/publications": {
+      "get": {
+        "operationId": "listPublications",
+        "summary": "Search, filter and facet publication series",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Free-text, case/diacritic-insensitive; every token must match." },
+          { "name": "doctype", "in": "query", "schema": { "type": "string" }, "description": "Exact doctype or comma-separated list." },
+          { "name": "year", "in": "query", "schema": { "type": "integer" }, "description": "Four-digit year; matches a series with an edition in that year." },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["in-force", "superseded", "withdrawn", "draft", "unknown"] } },
+          { "name": "tc", "in": "query", "schema": { "type": "string" }, "description": "Committee code (exact or prefix, e.g. TC16 matches TC16/SC2)." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered series summaries with disjunctive facets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["schema", "count", "total", "limit", "offset", "facets", "publications"],
+                  "properties": {
+                    "schema": { "type": "string", "const": "oiml-publications-api/2" },
+                    "generated": { "type": "string" },
+                    "count": { "type": "integer" },
+                    "total": { "type": "integer" },
+                    "limit": { "type": "integer" },
+                    "offset": { "type": "integer" },
+                    "facets": { "type": "object" },
+                    "publications": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/publications/{slug}": {
+      "get": {
+        "operationId": "getPublication",
+        "summary": "Canonical record for a series, edition, part or instance slug",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "jsonld"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical record or schema.org JSON-LD document",
+            "content": {
+              "application/json": { "schema": { "type": "object" } },
+              "application/ld+json": { "schema": { "type": "object" } }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/publications/{slug}/sections": {
+      "get": {
+        "operationId": "getPublicationSections",
+        "summary": "Structural children of a record (editions, parts, instances)",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "jsonld", "turtle", "bibtex", "ris"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sections in the requested format",
+            "content": {
+              "application/json": { "schema": { "type": "object" } },
+              "application/ld+json": { "schema": { "type": "object" } },
+              "text/turtle": { "schema": { "type": "string" } },
+              "application/x-bibtex": { "schema": { "type": "string" } },
+              "application/x-research-info-systems": { "schema": { "type": "string" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "operationId": "mcp",
+        "summary": "MCP JSON-RPC 2.0 endpoint (tools: search_publications, get_publication)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "description": "JSON-RPC 2.0 request or batch" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JSON-RPC response" },
+          "202": { "description": "Notification accepted" },
+          "400": { "description": "Parse error" }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "summary": "This OpenAPI 3.1 document",
+        "responses": { "200": { "description": "OpenAPI 3.1 document" } }
+      }
+    },
+    "/.well-known/mcp": {
+      "get": {
+        "operationId": "mcpServerCard",
+        "summary": "MCP server card",
+        "responses": { "200": { "description": "MCP server card" } }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Error": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["error", "message"],
+              "properties": {
+                "error": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
