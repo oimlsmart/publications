@@ -1,0 +1,18 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schemas/registry/server-card-1.json",
+  "name": "oiml-publications",
+  "display_name": "OIML Publications API",
+  "version": "1.0.0",
+  "description": "Model Context Protocol server over the OIML publications archive: search and filter series by doctype, year, status and technical committee, and fetch one publication record with optional section structure.",
+  "endpoint": "/mcp",
+  "transports": ["streamable-http"],
+  "protocol_versions": ["2025-06-18", "2025-03-26", "2024-11-05"],
+  "tools": [
+    "search_publications",
+    "get_publication"
+  ],
+  "auth": { "status": "not-required-for-read-tools" },
+  "documentation": "https://www.oimlsmart.org/publications/",
+  "rights": "Bibliographic metadata is published by OIML; see the site notices for terms of use.",
+  "repository": "https://github.com/oimlsmart/publications"
+}

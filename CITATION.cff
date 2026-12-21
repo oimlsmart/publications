@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use the OIML publications data, browser or Worker API, please cite it using the metadata below."
+type: software
+title: "OIML Publications browser and Worker API"
+abstract: "The public browser and D1-backed Worker API over the OIML publications archive."
+authors:
+  - name: "OIML SMART"
+repository-code: "https://github.com/oimlsmart/publications"
+url: "https://www.oimlsmart.org/publications/"
+license:
+  - MIT
+  - ODC-By-1.0
+keywords:
+  - OIML
+  - publications
+  - recommendations
+  - legal metrology

@@ -1,0 +1,17 @@
+# OIML Publications
+
+> OIML publications archive browser: Recommendations, Basic Publications, Documents, Guides, Expert Reports, Seminar Reports and Vocabularies with bibliographic metadata, URNs and PDFs.
+
+## Machine-readable
+
+- [Static API](https://www.oimlsmart.org/publications/api/publications.json): JSON snapshot of the publication series, editions, parts and instances
+- [OpenAPI 3.1](https://www.oimlsmart.org/publications/openapi.json): Publications Worker API description
+- [Worker API](https://publications.oimlsmart.org/v1/publications): live list, filters and facets (planned custom domain)
+- [MCP server card](https://www.oimlsmart.org/publications/.well-known/mcp): agent tools (search_publications, get_publication)
+- [API catalogue](https://www.oimlsmart.org/docs/api-catalogue/): endpoints across the OIML SMART estate
+
+## Corpus
+
+- [Browse publications](https://www.oimlsmart.org/publications/browse/): publications by doctype
+- [Search](https://www.oimlsmart.org/publications/search/): full-text search
+- [Publication pages](https://www.oimlsmart.org/publications/pub/r60/): e.g. OIML R 60

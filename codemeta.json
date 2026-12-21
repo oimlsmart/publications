@@ -1,0 +1,18 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "OIML Publications browser and Worker API",
+  "description": "The public browser and D1-backed Worker API over the OIML publications archive. Bibliographic data is ODC-BY 1.0; PDFs are (c) OIML.",
+  "license": [
+    "https://spdx.org/licenses/MIT",
+    "https://spdx.org/licenses/ODC-By-1.0"
+  ],
+  "codeRepository": "https://github.com/oimlsmart/publications",
+  "url": "https://www.oimlsmart.org/publications/",
+  "author": {
+    "@type": "Organization",
+    "name": "OIML SMART"
+  },
+  "keywords": ["OIML", "publications", "recommendations", "legal metrology"],
+  "programmingLanguage": ["Astro", "TypeScript"]
+}
