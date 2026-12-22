@@ -355,7 +355,7 @@ export async function handleRequest(
     const first = path.split('/').filter(Boolean)[0] ?? ''
     const apiFirst = ['v1', 'pdfs', 'pdfs-manifest.json', 'mcp', 'healthz', 'openapi.json', '.well-known']
     if (!apiFirst.includes(first)) {
-      const upstreamUrl = new URL(`${path}${url.search}`, options.pagesOrigin)
+      const upstreamUrl = new URL(`${strippedPath || '/'}${url.search}`, options.pagesOrigin)
       const headers = new Headers()
       const accept = request.headers.get('accept')
       if (accept) headers.set('accept', accept)
