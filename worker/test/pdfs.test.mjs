@@ -55,3 +55,19 @@ test('front-door /publications prefix is stripped for API routes', async () => {
   assert.equal(res.status, 200)
   assert.equal((await res.json()).total, 1)
 })
+
+test('custom domain root falls back to the static site while API routes remain 404 JSON', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url) => { calls.push(String(url)); return new Response('<html>Publications</html>', { status: 200, headers: { 'content-type': 'text/html' } }) }
+  try {
+    const app = createFetchHandler({ store: makeFixtureStore() })
+    const res = await app(new Request('https://publications.oimlsmart.org/'), { PAGES_ORIGIN: 'https://publications-ae1.pages.dev' })
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type'), /text\/html/)
+    assert.equal(calls[0], 'https://publications-ae1.pages.dev/')
+    const missing = await app(new Request('https://publications.oimlsmart.org/v1/nope'), { PAGES_ORIGIN: 'https://publications-ae1.pages.dev' })
+    assert.equal(missing.status, 404)
+    assert.equal((await missing.json()).error, 'not_found')
+  } finally { globalThis.fetch = original }
+})
