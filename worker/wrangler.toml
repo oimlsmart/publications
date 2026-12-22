@@ -3,25 +3,37 @@ main = "src/index.ts"
 compatibility_date = "2026-12-20"
 workers_dev = true
 
-# Deployment placeholders. Create the resources first (owner-gated):
-#   npx wrangler d1 create oiml-publications
-#   npx wrangler r2 bucket create oiml-publications-pdfs
-# then replace REPLACE_WITH_D1_DATABASE_ID with the id printed by D1.
+[vars]
+PUBLIC_BASE_URL = "https://www.oimlsmart.org/publications"
+PDF_PUBLIC_ACCESS = "true"
+PDF_RIGHTS = "Copyright International Organization of Legal Metrology (OIML). PDFs are mirrored for public access; reuse beyond personal reference or quotation requires permission from OIML."
+PDF_LICENSE = "Authorized Public Distribution (OIML)"
+PDF_OWNER = "International Organization of Legal Metrology (OIML)"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "oiml-publications"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "3ea206cc-8356-4872-b2ab-88234a21ff0d"
 
 [[r2_buckets]]
 binding = "PDFS"
 bucket_name = "oiml-publications-pdfs"
 
-# The worker is mounted at the zone root of its own host. The custom-domain
-# route is owner-gated (DNS + credentials); uncomment and choose the final
-# hostname once approved:
-# routes = [
-#   { pattern = "publications-api.oimlsmart.org", custom_domain = true },
-# ]
+routes = [
+  { pattern = "publications.oimlsmart.org", custom_domain = true },
+  { pattern = "oimlsmart.org/publications/v1/*", zone_name = "oimlsmart.org" },
+  { pattern = "oimlsmart.org/publications/pdfs/*", zone_name = "oimlsmart.org" },
+  { pattern = "oimlsmart.org/publications/mcp", zone_name = "oimlsmart.org" },
+  { pattern = "oimlsmart.org/publications/healthz", zone_name = "oimlsmart.org" },
+  { pattern = "oimlsmart.org/publications/openapi.json", zone_name = "oimlsmart.org" },
+  { pattern = "oimlsmart.org/publications/.well-known/mcp", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/v1/*", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/pdfs/*", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/mcp", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/healthz", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/openapi.json", zone_name = "oimlsmart.org" },
+  { pattern = "www.oimlsmart.org/publications/.well-known/mcp", zone_name = "oimlsmart.org" },
+]
 
 [observability]
 enabled = true

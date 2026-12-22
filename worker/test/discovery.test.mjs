@@ -41,6 +41,7 @@ test('openapi.json is an OpenAPI 3.1 document covering every worker route', () =
     '/v1/publications',
     '/v1/publications/{slug}',
     '/v1/publications/{slug}/sections',
+    '/pdfs/{path}',
     '/mcp',
     '/openapi.json',
     '/.well-known/mcp',

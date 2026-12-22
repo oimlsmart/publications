@@ -5,6 +5,7 @@
 //   GET  /v1/publications                (q, doctype, year, status, tc, limit, offset; facets)
 //   GET  /v1/publications/:slug          (series, edition, part or instance)
 //   GET  /v1/publications/:slug/sections (JSON / JSON-LD / Turtle / BibTeX / RIS)
+//   GET  /pdfs/*                         (R2 PDF streaming with Range/ETag)
 //   POST /mcp                            (JSON-RPC 2.0; MCP tools search_publications, get_publication)
 //
 // The store comes from the D1 binding `DB`; tests inject a MemoryStore via
@@ -22,22 +23,42 @@ import {
 } from './serialize.ts'
 import { processMcpPayload } from './mcp.ts'
 import { SCHEMA_ID, SERVICE_NAME, SERVICE_VERSION } from './config.ts'
+import { handlePdfRequest, type PdfRightsMetadata, type R2Bucket } from './pdfs.ts'
 import openapi from '../openapi.json' with { type: 'json' }
 import mcpServerCard from '../mcp-server-card.json' with { type: 'json' }
 
 export interface Env {
   DB?: D1DatabaseLike
   PUBLIC_BASE_URL?: string
+  PDFS?: R2Bucket
+  PDF_PUBLIC_ACCESS?: string
+  PDF_RIGHTS?: string
+  PDF_LICENSE?: string
+  PDF_OWNER?: string
 }
 
 export interface HandlerOptions {
   store?: PublicationStore
 }
 
+export interface RequestOptions {
+  pdfs?: R2Bucket
+  pdfPublicAccess?: boolean
+  pdfRights?: Partial<PdfRightsMetadata>
+}
+
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Expose-Headers':
+    'ETag, Content-Range, Accept-Ranges, Content-Length, X-OIML-Rights, X-OIML-License, X-OIML-Distribution, X-Content-Type-Options',
+}
+
+function stripPublicationsPrefix(pathname: string): string {
+  if (pathname === '/publications') return '/'
+  if (pathname.startsWith('/publications/')) return pathname.slice('/publications'.length)
+  return pathname
 }
 
 function jsonResponse(
@@ -254,6 +275,7 @@ async function handleMcpHttp(request: Request, store: PublicationStore | undefin
 export async function handleRequest(
   request: Request,
   store: PublicationStore | undefined,
+  options: RequestOptions = {},
 ): Promise<Response> {
   const method = request.method.toUpperCase()
   if (method === 'OPTIONS') {
@@ -261,12 +283,28 @@ export async function handleRequest(
   }
   if (method === 'HEAD') {
     const getRequest = new Request(request.url, { method: 'GET', headers: request.headers })
-    const res = await handleRequest(getRequest, store)
+    const res = await handleRequest(getRequest, store, options)
     return new Response(null, { status: res.status, headers: res.headers })
   }
 
   const url = new URL(request.url)
-  const path = normalizePath(url.pathname)
+  const strippedPath = stripPublicationsPrefix(url.pathname)
+  const path = normalizePath(strippedPath)
+  let routedRequest = request
+  if (strippedPath !== url.pathname) {
+    const routedUrl = new URL(url.toString())
+    routedUrl.pathname = strippedPath
+    routedRequest = new Request(routedUrl.toString(), request)
+  }
+
+  if (path === '/pdfs' || path.startsWith('/pdfs/')) {
+    return handlePdfRequest(routedRequest, {
+      bucket: options.pdfs,
+      publicAccess: options.pdfPublicAccess,
+      rights: options.pdfRights,
+      corsHeaders: CORS_HEADERS,
+    })
+  }
 
   if (path === '/openapi.json') {
     if (method !== 'GET') return methodNotAllowed('GET, HEAD')
@@ -296,10 +334,22 @@ export async function handleRequest(
   return errorResponse(404, 'not_found', `No route for ${method} ${url.pathname}`)
 }
 
+function parsePublicAccess(value: string | undefined): boolean {
+  return String(value ?? '').trim().toLowerCase() === 'true'
+}
+
 export function createFetchHandler(options: HandlerOptions = {}) {
   return async function fetch(request: Request, env: Env = {}): Promise<Response> {
     const store = options.store ?? (env.DB ? new D1Store(env.DB) : undefined)
-    return handleRequest(request, store)
+    const pdfRights: Partial<PdfRightsMetadata> = {}
+    if (env.PDF_RIGHTS) pdfRights.rights = env.PDF_RIGHTS
+    if (env.PDF_LICENSE) pdfRights.license = env.PDF_LICENSE
+    if (env.PDF_OWNER) pdfRights.owner = env.PDF_OWNER
+    return handleRequest(request, store, {
+      pdfs: env.PDFS,
+      pdfPublicAccess: parsePublicAccess(env.PDF_PUBLIC_ACCESS),
+      pdfRights,
+    })
   }
 }
 

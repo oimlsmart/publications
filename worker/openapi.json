@@ -4,7 +4,7 @@
     "title": "OIML Publications API",
     "version": "1.0.0",
     "summary": "Read-only API over the OIML publications archive",
-    "description": "D1-backed read API over the OIML publications archive (series, editions, parts and instances): free-text and facet search, section structural summaries in JSON / JSON-LD / Turtle / BibTeX / RIS, and an MCP endpoint (search_publications, get_publication).",
+    "description": "D1-backed read API over the OIML publications archive (series, editions, parts and instances): free-text and facet search, section structural summaries in JSON / JSON-LD / Turtle / BibTeX / RIS, R2 PDF streaming, and an MCP endpoint (search_publications, get_publication).",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -13,7 +13,7 @@
   "servers": [
     {
       "url": "https://publications.oimlsmart.org",
-      "description": "Publications Worker custom domain (planned)"
+      "description": "Publications Worker custom domain"
     },
     {
       "url": "https://www.oimlsmart.org/publications",
@@ -127,6 +127,26 @@
           "400": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" }
         }
+      }
+    },
+    "/pdfs/{path}": {
+      "get": {
+        "operationId": "getPdf",
+        "summary": "Stream a publication PDF from R2 (supports Range and ETag revalidation)",
+        "parameters": [
+          { "name": "path", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Full PDF stream", "content": { "application/pdf": {} } },
+          "206": { "description": "Byte range of the PDF", "content": { "application/pdf": {} } },
+          "304": { "description": "Not modified" },
+          "404": { "description": "PDF not found" }
+        }
+      },
+      "head": {
+        "operationId": "headPdf",
+        "summary": "Head a publication PDF",
+        "responses": { "200": { "description": "PDF metadata" } }
       }
     },
     "/mcp": {
