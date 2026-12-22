@@ -23,6 +23,7 @@ routes = [
 
 [vars]
 PUBLIC_BASE_URL = "https://www.oimlsmart.org/publications"
+PAGES_ORIGIN = "https://publications-ae1.pages.dev"
 PDF_PUBLIC_ACCESS = "true"
 PDF_RIGHTS = "Copyright International Organization of Legal Metrology (OIML). PDFs are mirrored for public access; reuse beyond personal reference or quotation requires permission from OIML."
 PDF_LICENSE = "Authorized Public Distribution (OIML)"
