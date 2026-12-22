@@ -149,6 +149,13 @@
         "responses": { "200": { "description": "PDF metadata" } }
       }
     },
+    "/pdfs-manifest.json": {
+      "get": {
+        "operationId": "getPdfManifest",
+        "summary": "Checksum manifest for the R2 PDF corpus",
+        "responses": { "200": { "description": "JSON manifest with sizes and SHA-256 digests" } }
+      }
+    },
     "/mcp": {
       "post": {
         "operationId": "mcp",

@@ -297,6 +297,24 @@ export async function handleRequest(
     routedRequest = new Request(routedUrl.toString(), request)
   }
 
+  if (path === '/pdfs-manifest.json') {
+    if (!options.pdfs) return errorResponse(503, 'service_unavailable', 'R2 PDF storage is not configured')
+    try {
+      const obj = await options.pdfs.get('manifests/pdfs-manifest.json')
+      if (!obj) return errorResponse(404, 'not_found', 'PDF manifest not found')
+      const body = obj.body ? await new Response(obj.body).text() : await obj.text()
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          ...CORS_HEADERS,
+        },
+      })
+    } catch {
+      return errorResponse(503, 'service_unavailable', 'R2 PDF storage unavailable')
+    }
+  }
   if (path === '/pdfs' || path.startsWith('/pdfs/')) {
     return handlePdfRequest(routedRequest, {
       bucket: options.pdfs,
