@@ -363,12 +363,18 @@ export async function handleRequest(
       const assetUrl = new URL(`${strippedPath || '/'}${url.search}`, request.url)
       const res = await options.assets.fetch(new Request(assetUrl.toString(), request))
       const location = res.headers.get('location')
-      if (location && strippedPath !== url.pathname) {
-        // Keep asset redirects inside the mounted /publications prefix.
-        const target = new URL(location, assetUrl)
+      const prefixed = strippedPath !== url.pathname
+      if (location && (prefixed || res.status === 307)) {
         const headers = new Headers(res.headers)
-        headers.set('location', `/publications${target.pathname}${target.search}${target.hash}`)
-        return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+        if (prefixed) {
+          // Keep asset redirects inside the mounted /publications prefix.
+          const target = new URL(location, assetUrl)
+          headers.set('location', `/publications${target.pathname}${target.search}${target.hash}`)
+        }
+        // Assets answer canonical trailing-slash redirects with 307; the site
+        // has always advertised them as permanent (308).
+        const status = res.status === 307 ? 308 : res.status
+        return new Response(res.body, { status, statusText: res.statusText, headers })
       }
       return res
     }

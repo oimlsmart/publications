@@ -64,7 +64,7 @@ function assetStub() {
       const url = new URL(request.url)
       seen.push(`${url.pathname}${url.search}`)
       if (url.pathname === '/pub/r60') {
-        return new Response(null, { status: 308, headers: { location: '/pub/r60/' } })
+        return new Response(null, { status: 307, headers: { location: '/pub/r60/' } })
       }
       if (url.pathname === '/' || url.pathname === '/pub/r60/') {
         return new Response('<html>Publications</html>', { status: 200, headers: { 'content-type': 'text/html' } })
