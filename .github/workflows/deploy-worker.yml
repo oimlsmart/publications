@@ -1,0 +1,85 @@
+name: Deploy Publications Worker
+
+# Cloudflare Worker deploy for the OIML publications API + static site +
+# PDF streaming service. Builds the site, gates on the Worker tests, then
+# skips deploy cleanly when Cloudflare secrets are absent.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'site/**'
+      - 'relaton-data-oiml'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-publications-worker
+  cancel-in-progress: true
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Checkout the shell package (the chrome SSOT)
+        uses: actions/checkout@v7
+        with:
+          repository: oimlsmart/site-shell
+          path: vendor/site-shell
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install site dependencies
+        working-directory: site
+        run: npm ci
+
+      - name: Build site
+        working-directory: site
+        run: npm run build
+
+      - name: Stage data into the build output
+        run: rsync -a relaton-data-oiml/data/ site/dist/data/
+
+      - name: Worker tests
+        working-directory: worker
+        run: npm test
+
+      - name: Check deployment prerequisites
+        id: check
+        env:
+          CF_CONFIGURED: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$CF_CONFIGURED" != "true" ]; then
+            echo "::notice::Cloudflare Worker deploy SKIPPED: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not configured."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Worker to Cloudflare
+        if: steps.check.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          workingDirectory: worker
+          command: deploy
+
+      - name: Verify deployed service
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          curl -fsS https://publications.oimlsmart.org/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://publications.oimlsmart.org/)" = "200"
