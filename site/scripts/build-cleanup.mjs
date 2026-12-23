@@ -2,7 +2,7 @@
 // Removes the dev-only symlinks from public/ before `astro build` runs.
 // These symlinks point into ../dist, which the build wipes — leaving them
 // dangling and causing Vite's prepareOutDir to fail with ENOENT.
-import { rmSync, lstatSync } from 'node:fs'
+import { lstatSync, unlinkSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,7 +14,8 @@ for (const name of ['pdfs', 'data', 'pagefind']) {
   const st = lstatSync(p, { throwIfNoEntry: false })
   if (!st) continue
   if (st.isSymbolicLink()) {
-    rmSync(p)
+    // unlink, not rm: rmSync on a symlink to a directory throws ERR_FS_EISDIR
+    unlinkSync(p)
     console.log(`[build-cleanup] removed dev symlink: ${p}`)
   }
 }
