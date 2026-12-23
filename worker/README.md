@@ -255,33 +255,53 @@ seed + D1Store/MemoryStore parity (against real SQLite via `node:sqlite`), and
 the ingest/upload CLIs. `node:sqlite` prints an experimental warning on
 Node 24; that is expected. 46 tests pass on Node v24.14.0.
 
-## Deployment and owner gates (not done in this slice)
+## Deployment
 
-- **Cloudflare R2/D1 credentials** — create D1 database and R2 bucket, replace
-  `REPLACE_WITH_D1_DATABASE_ID` in `worker/wrangler.toml`, load schema + seed,
-  upload PDFs, and choose/approve the custom-domain route (commented in
-  `wrangler.toml`). No tokens are stored in this repo.
+The Worker serves three things from one deployment:
+
+- the API, MCP and discovery routes (`src/index.ts`);
+- PDFs streamed from R2 (`src/pdfs.ts`, `/pdfs/*` and `/pdfs-manifest.json`);
+- the built Astro site as Workers Static Assets (`[assets]` in
+  `wrangler.toml` points at `../site/dist`, bound as `ASSETS`).
+
+`run_worker_first = true` keeps API routes ahead of any same-named asset (the
+site also generates an `openapi.json`); `not_found_handling = "404-page"`
+serves the site's `404.html`. The `/publications` prefix is stripped before
+assets are fetched and restored on asset redirects, so both
+`publications.oimlsmart.org/…` and `oimlsmart.org/publications/…` work.
+
+Deploying is manual — CI builds the site and runs the Worker tests but does
+not deploy (no Cloudflare token is stored in this repo):
+
+```sh
+# from the repo root
+git clone --depth 1 https://github.com/oimlsmart/site-shell.git vendor/site-shell
+cd site && npm ci && npm run build && cd ..
+rsync -a relaton-data-oiml/data/ site/dist/data/
+cd worker && npx wrangler deploy
+```
+
+Site changes therefore ship with a Worker deploy; the built `site/dist` must
+exist (and carry `data/`) before `wrangler deploy` runs.
+
+## Owner gates (not done)
+
 - **Rights / redistribution** — the repo LICENSE records data as ODC-BY 1.0
-  and PDFs as © OIML mirrored for public access. Public R2 delivery,
-  per-publication rights/permission metadata, `/dcat` rights statements and a
-  takedown/contact path are owner decisions and are not implemented here.
+  and PDFs as © OIML mirrored for public access. Public R2 delivery is live and
+  sends uniform `X-OIML-Rights` / `X-OIML-License` / `X-OIML-Distribution`
+  headers; per-publication rights metadata, `/dcat` rights statements and a
+  takedown/contact path remain owner decisions.
 - **Persistent IDs / DOIs** — records carry derived URNs (via the site's
   `@oimlsmart/oiml-pubid` policy) and upstream/derived DOIs; no DOI minting
-  (Crossref/DataCite accounts), no `w3id.org`/owner-approved resolver, and the
-  record `url` remains the canonical static site URL.
-- **PDF serving** — no Worker route streams from R2 yet; the static site still
-  copies PDFs into `dist/`, so the "zero PDFs in static dist" criterion is
-  untouched. No PDF checksum/provenance manifest is checked into the repo
-  (upload script can produce one on demand).
+  (Crossref/DataCite accounts) and no `w3id.org`/owner-approved resolver.
 - **Full-text / clause-level sections / NISO STS** — `/sections` exposes the
   hierarchy children; FTS indexes metadata and titles, not OCR/PDF text. No
   NISO STS XML, clause anchors, semantic/search index (Vectorize/Ommisa),
-  OpenAPI, SPARQL, coverage dashboard, cross-links to VIM/VIML/G18, or
-  `publications-private` wiring in this slice.
+  SPARQL, coverage dashboard, cross-links to VIM/VIML/G18, or
+  `publications-private` wiring.
 - **MCP exposure** — the `/mcp` endpoint is stateless and unauthenticated like
-  the public read API; exposing it on a public hostname, rate limits/keys and
-  any write tools remain owner decisions.
-- **CI** — no GitHub Actions workflow was added; tests are run manually.
+  the public read API; rate limits/keys and any write tools remain owner
+  decisions.
 
 ## Data note
 

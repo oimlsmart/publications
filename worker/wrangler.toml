@@ -23,11 +23,18 @@ routes = [
 
 [vars]
 PUBLIC_BASE_URL = "https://www.oimlsmart.org/publications"
-PAGES_ORIGIN = "https://publications-ae1.pages.dev"
 PDF_PUBLIC_ACCESS = "true"
 PDF_RIGHTS = "Copyright International Organization of Legal Metrology (OIML). PDFs are mirrored for public access; reuse beyond personal reference or quotation requires permission from OIML."
 PDF_LICENSE = "Authorized Public Distribution (OIML)"
 PDF_OWNER = "International Organization of Legal Metrology (OIML)"
+
+# The built Astro site is served from Workers Static Assets. Run the Worker
+# first so API routes win over any same-named asset (e.g. openapi.json).
+[assets]
+directory = "../site/dist"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
 
 [[d1_databases]]
 binding = "DB"
