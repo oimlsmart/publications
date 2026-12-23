@@ -56,20 +56,60 @@ test('front-door /publications prefix is stripped for API routes', async () => {
   assert.equal((await res.json()).total, 1)
 })
 
-test('custom domain root falls back to the static site while API routes remain 404 JSON', async () => {
-  const original = globalThis.fetch
-  const calls = []
-  globalThis.fetch = async (url) => { calls.push(String(url)); return new Response('<html>Publications</html>', { status: 200, headers: { 'content-type': 'text/html' } }) }
-  try {
-    const app = createFetchHandler({ store: makeFixtureStore() })
-    const res = await app(new Request('https://publications.oimlsmart.org/'), { PAGES_ORIGIN: 'https://publications-ae1.pages.dev' })
-    assert.equal(res.status, 200)
-    assert.match(res.headers.get('content-type'), /text\/html/)
-    assert.equal(calls[0], 'https://publications-ae1.pages.dev/')
-    const missing = await app(new Request('https://publications.oimlsmart.org/v1/nope'), { PAGES_ORIGIN: 'https://publications-ae1.pages.dev' })
-    assert.equal(missing.status, 404)
-    assert.equal((await missing.json()).error, 'not_found')
-  } finally { globalThis.fetch = original }
+function assetStub() {
+  const seen = []
+  return {
+    seen,
+    async fetch(request) {
+      const url = new URL(request.url)
+      seen.push(`${url.pathname}${url.search}`)
+      if (url.pathname === '/pub/r60') {
+        return new Response(null, { status: 308, headers: { location: '/pub/r60/' } })
+      }
+      if (url.pathname === '/' || url.pathname === '/pub/r60/') {
+        return new Response('<html>Publications</html>', { status: 200, headers: { 'content-type': 'text/html' } })
+      }
+      return new Response('<html>Not found</html>', { status: 404, headers: { 'content-type': 'text/html' } })
+    },
+  }
+}
+
+test('site requests come from Worker assets while API routes stay JSON', async () => {
+  const assets = assetStub()
+  const app = createFetchHandler({ store: makeFixtureStore() })
+
+  const res = await app(new Request('https://publications.oimlsmart.org/'), { ASSETS: assets })
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('content-type'), /text\/html/)
+  assert.deepEqual(assets.seen, ['/'])
+
+  const missing = await app(new Request('https://publications.oimlsmart.org/v1/nope'), { ASSETS: assets })
+  assert.equal(missing.status, 404)
+  assert.equal((await missing.json()).error, 'not_found')
+  assert.deepEqual(assets.seen, ['/'])
+})
+
+test('the /publications prefix is stripped for assets and restored on redirects', async () => {
+  const assets = assetStub()
+  const app = createFetchHandler({ store: makeFixtureStore() })
+
+  const page = await app(new Request('https://oimlsmart.org/publications/pub/r60/'), { ASSETS: assets })
+  assert.equal(page.status, 200)
+  assert.deepEqual(assets.seen, ['/pub/r60/'])
+
+  const redirect = await app(new Request('https://oimlsmart.org/publications/pub/r60'), { ASSETS: assets })
+  assert.equal(redirect.status, 308)
+  assert.equal(redirect.headers.get('location'), '/publications/pub/r60/')
+
+  const unprefixed = await app(new Request('https://publications.oimlsmart.org/pub/r60'), { ASSETS: assets })
+  assert.equal(unprefixed.headers.get('location'), '/pub/r60/')
+})
+
+test('without an assets binding site paths return 404 JSON', async () => {
+  const app = createFetchHandler({ store: makeFixtureStore() })
+  const res = await app(new Request('https://publications.oimlsmart.org/'), {})
+  assert.equal(res.status, 404)
+  assert.equal((await res.json()).error, 'not_found')
 })
 
 const pdfPath = `/pdfs/r60_2021/parts_eng/R060-1-E21.pdf`

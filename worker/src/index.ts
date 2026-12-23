@@ -35,7 +35,12 @@ export interface Env {
   PDF_RIGHTS?: string
   PDF_LICENSE?: string
   PDF_OWNER?: string
-  PAGES_ORIGIN?: string
+  ASSETS?: AssetFetcher
+}
+
+/** Workers Static Assets binding. */
+export interface AssetFetcher {
+  fetch(request: Request): Promise<Response>
 }
 
 export interface HandlerOptions {
@@ -46,7 +51,7 @@ export interface RequestOptions {
   pdfs?: R2Bucket
   pdfPublicAccess?: boolean
   pdfRights?: Partial<PdfRightsMetadata>
-  pagesOrigin?: string
+  assets?: AssetFetcher
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -351,27 +356,21 @@ export async function handleRequest(
     return handlePublications(request, url, path, store)
   }
 
-  if ((method === 'GET' || method === 'HEAD') && options.pagesOrigin) {
+  if ((method === 'GET' || method === 'HEAD') && options.assets) {
     const first = path.split('/').filter(Boolean)[0] ?? ''
     const apiFirst = ['v1', 'pdfs', 'pdfs-manifest.json', 'mcp', 'healthz', 'openapi.json', '.well-known']
     if (!apiFirst.includes(first)) {
-      const upstreamUrl = new URL(`${strippedPath || '/'}${url.search}`, options.pagesOrigin)
-      const headers = new Headers()
-      const accept = request.headers.get('accept')
-      if (accept) headers.set('accept', accept)
-      const upstream = await fetch(upstreamUrl.toString(), {
-        method: method === 'HEAD' ? 'HEAD' : 'GET',
-        headers,
-        redirect: 'manual',
-      })
-      const outHeaders = new Headers(upstream.headers)
-      outHeaders.delete('content-encoding')
-      outHeaders.delete('content-length')
-      return new Response(method === 'HEAD' ? null : upstream.body, {
-        status: upstream.status,
-        statusText: upstream.statusText,
-        headers: outHeaders,
-      })
+      const assetUrl = new URL(`${strippedPath || '/'}${url.search}`, request.url)
+      const res = await options.assets.fetch(new Request(assetUrl.toString(), request))
+      const location = res.headers.get('location')
+      if (location && strippedPath !== url.pathname) {
+        // Keep asset redirects inside the mounted /publications prefix.
+        const target = new URL(location, assetUrl)
+        const headers = new Headers(res.headers)
+        headers.set('location', `/publications${target.pathname}${target.search}${target.hash}`)
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+      }
+      return res
     }
   }
 
@@ -393,7 +392,7 @@ export function createFetchHandler(options: HandlerOptions = {}) {
       pdfs: env.PDFS,
       pdfPublicAccess: parsePublicAccess(env.PDF_PUBLIC_ACCESS),
       pdfRights,
-      pagesOrigin: env.PAGES_ORIGIN,
+      assets: env.ASSETS,
     })
   }
 }

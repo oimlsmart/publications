@@ -8,14 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between
-# the run in-progress and latest queued.
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -45,22 +37,18 @@ jobs:
         working-directory: site
         run: npm run build    # astro build + pagefind --site dist
 
-      - name: Stage data into the build artifact
+      - name: Stage data into the build output
         run: |
           # PDFs are served by the publications Worker from R2
-          # (https://publications.oimlsmart.org/pdfs/*), so the static
-          # artifact carries bibliographic data only.
+          # (https://publications.oimlsmart.org/pdfs/*), so the build output
+          # carries bibliographic data only.
           rsync -a \
             relaton-data-oiml/data/ site/dist/data/
-          echo "Artifact contents:"
+          echo "Build output:"
           du -sh site/dist/*
 
-      - uses: actions/configure-pages@v6
-        id: pages
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site/dist
+      # site/dist is deployed as Workers Static Assets by the publications
+      # Worker (`cd worker && npx wrangler deploy`), not to Cloudflare Pages.
 
   worker:
     runs-on: ubuntu-latest
@@ -77,14 +65,3 @@ jobs:
       - name: Worker tests
         working-directory: worker
         run: npm test
-
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v5
-        id: deployment
