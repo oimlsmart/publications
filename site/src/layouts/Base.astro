@@ -28,7 +28,8 @@ const { title, description } = Astro.props
 const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title
 ---
 
-<ShellBase title={pageTitle} description={description ?? SITE.description} siteTitle="OIML SMART">
+<ShellBase title={pageTitle} description={description ?? SITE.description} siteTitle="OIML SMART" externalFonts={false}>
+  <link rel="stylesheet" href={`${SITE.basePath}/fonts/fonts.css`} slot="head" />
   <link rel="icon" type="image/svg+xml" href={`${SITE.basePath}/favicon.svg`} slot="head" />
   <link rel="apple-touch-icon" href={`${SITE.basePath}/apple-touch-icon.png`} slot="head" />
   <slot name="head" slot="head" />
