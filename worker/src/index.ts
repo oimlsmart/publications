@@ -52,7 +52,7 @@ export interface RequestOptions {
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, If-None-Match, If-Match, If-Range',
   'Access-Control-Expose-Headers':
     'ETag, Content-Range, Accept-Ranges, Content-Length, X-OIML-Rights, X-OIML-License, X-OIML-Distribution, X-Content-Type-Options',
 }
