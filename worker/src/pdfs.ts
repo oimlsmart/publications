@@ -80,7 +80,23 @@ export interface PdfHandlerOptions {
   corsHeaders?: Record<string, string>
 }
 
-const DEFAULT_CACHE_CONTROL = 'public, max-age=86400, immutable'
+// Keys are path-based and upload-pdfs.mjs overwrites them in place, so a
+// corrected PDF must be able to reach caches: revalidate rather than pin.
+const DEFAULT_CACHE_CONTROL = 'public, max-age=3600, must-revalidate'
+
+function isUnsatisfiableRangeError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /\(10039\)\s*$/.test(message)
+}
+
+function storageFailureResponse(corsHeaders: Record<string, string>): Response {
+  return jsonResponse(
+    { schema: API_SCHEMA, error: 'r2_unavailable' },
+    503,
+    corsHeaders,
+    { 'Cache-Control': 'no-store' },
+  )
+}
 
 function jsonResponse(
   data: unknown,
@@ -369,7 +385,13 @@ export async function handlePdfRequest(
     )
   }
 
-  const headObj = await options.bucket.head(key)
+  let headObj: R2Object | null
+  try {
+    headObj = await options.bucket.head(key)
+  } catch (err) {
+    console.error('[pdfs] R2 head failed', err)
+    return storageFailureResponse(corsHeaders)
+  }
   if (!headObj) {
     return jsonResponse(
       { schema: API_SCHEMA, error: 'not_found', key },
@@ -464,9 +486,24 @@ export async function handlePdfRequest(
         return new Response(null, { status: 206, headers: rangeHeaders })
       }
 
-      const rangeObj = await options.bucket.get(key, {
-        range: { offset: parsedRange.offset, length: parsedRange.length },
-      })
+      let rangeObj: R2ObjectBody | null
+      try {
+        rangeObj = await options.bucket.get(key, {
+          range: { offset: parsedRange.offset, length: parsedRange.length },
+        })
+      } catch (err) {
+        if (isUnsatisfiableRangeError(err)) {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              'Content-Range': `bytes */${headObj.size}`,
+              ...corsHeaders,
+            },
+          })
+        }
+        console.error('[pdfs] R2 ranged get failed', err)
+        return storageFailureResponse(corsHeaders)
+      }
       if (!rangeObj) {
         return jsonResponse(
           { schema: API_SCHEMA, error: 'not_found', key },
@@ -475,20 +512,36 @@ export async function handlePdfRequest(
         )
       }
 
-      return new Response(rangeObj.body, { status: 206, headers: rangeHeaders })
+      // R2 may return fewer bytes than requested; describe what it returned.
+      const returned = rangeObj.range
+      const actualStart = returned?.offset ?? parsedRange.start
+      const actualLength = returned?.length ?? parsedRange.length
+
+      return new Response(rangeObj.body, {
+        status: 206,
+        headers: {
+          ...baseHeaders,
+          'Content-Range': `bytes ${actualStart}-${actualStart + actualLength - 1}/${headObj.size}`,
+          'Content-Length': String(actualLength),
+        },
+      })
     }
   }
 
-  const fullHeaders: Record<string, string> = {
-    ...baseHeaders,
-    'Content-Length': String(headObj.size),
-  }
-
   if (method === 'HEAD') {
-    return new Response(null, { status: 200, headers: fullHeaders })
+    return new Response(null, {
+      status: 200,
+      headers: { ...baseHeaders, 'Content-Length': String(headObj.size) },
+    })
   }
 
-  const fullObj = await options.bucket.get(key)
+  let fullObj: R2ObjectBody | null
+  try {
+    fullObj = await options.bucket.get(key)
+  } catch (err) {
+    console.error('[pdfs] R2 get failed', err)
+    return storageFailureResponse(corsHeaders)
+  }
   if (!fullObj) {
     return jsonResponse(
       { schema: API_SCHEMA, error: 'not_found', key },
@@ -497,7 +550,10 @@ export async function handlePdfRequest(
     )
   }
 
-  return new Response(fullObj.body, { status: 200, headers: fullHeaders })
+  return new Response(fullObj.body, {
+    status: 200,
+    headers: { ...baseHeaders, 'Content-Length': String(fullObj.size) },
+  })
 }
 
 export type MemoryR2EntryInput =

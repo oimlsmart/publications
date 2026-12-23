@@ -71,3 +71,84 @@ test('custom domain root falls back to the static site while API routes remain 4
     assert.equal((await missing.json()).error, 'not_found')
   } finally { globalThis.fetch = original }
 })
+
+const pdfPath = `/pdfs/r60_2021/parts_eng/R060-1-E21.pdf`
+const publicEnv = (pdfs) => ({ PDFS: pdfs, PDF_PUBLIC_ACCESS: 'true' })
+
+function bucketWith(overrides = {}) {
+  const base = createMemoryR2Bucket({ [pdfKey]: '%PDF-1.4 test bytes' })
+  return {
+    head: overrides.head ?? ((key) => base.head(key)),
+    get: overrides.get ?? ((key, options) => base.get(key, options)),
+  }
+}
+
+test('an unsatisfiable range reported by R2 becomes 416', async () => {
+  const throwing = bucketWith({
+    get: async () => {
+      throw new Error('R2 GET failed: The requested range is not satisfiable (10039)')
+    },
+  })
+  const res = await request(pdfPath, { headers: { Range: 'bytes=0-3' } }, publicEnv(throwing))
+  assert.equal(res.status, 416)
+  assert.equal(res.headers.get('content-range'), 'bytes */19')
+})
+
+test('R2 failures return 503 instead of escaping as unhandled throws', async () => {
+  const headFails = bucketWith({ head: async () => { throw new Error('R2 unavailable') } })
+  const headRes = await request(pdfPath, {}, publicEnv(headFails))
+  assert.equal(headRes.status, 503)
+  assert.equal((await headRes.json()).error, 'r2_unavailable')
+
+  const getFails = bucketWith({ get: async () => { throw new Error('R2 unavailable') } })
+  const getRes = await request(pdfPath, {}, publicEnv(getFails))
+  assert.equal(getRes.status, 503)
+
+  const rangeFails = bucketWith({ get: async () => { throw new Error('R2 unavailable') } })
+  const rangeRes = await request(pdfPath, { headers: { Range: 'bytes=0-3' } }, publicEnv(rangeFails))
+  assert.equal(rangeRes.status, 503)
+})
+
+test('206 headers describe the bytes R2 actually returned', async () => {
+  const short = bucketWith({
+    get: async (key, options) => {
+      const obj = await createMemoryR2Bucket({ [pdfKey]: '%PDF-1.4 test bytes' }).get(key, options)
+      if (!obj) return null
+      // R2 may return fewer bytes than requested.
+      return { ...obj, range: { offset: 0, length: 4 }, body: new Response('%PDF').body }
+    },
+  })
+  const res = await request(pdfPath, { headers: { Range: 'bytes=0-18' } }, publicEnv(short))
+  assert.equal(res.status, 206)
+  assert.equal(res.headers.get('content-length'), '4')
+  assert.equal(res.headers.get('content-range'), 'bytes 0-3/19')
+  assert.equal(await res.text(), '%PDF')
+})
+
+test('PDF cache-control revalidates unless the object sets its own', async () => {
+  const res = await request(pdfPath)
+  const cacheControl = res.headers.get('cache-control')
+  assert.doesNotMatch(cacheControl, /immutable/)
+  assert.match(cacheControl, /must-revalidate/)
+
+  const pinned = createMemoryR2Bucket({
+    [pdfKey]: { data: '%PDF-1.4 test bytes', httpMetadata: { cacheControl: 'public, max-age=60' } },
+  })
+  const pinnedRes = await request(pdfPath, {}, publicEnv(pinned))
+  assert.equal(pinnedRes.headers.get('cache-control'), 'public, max-age=60')
+})
+
+test('preflight allows range and conditional request headers', async () => {
+  const res = await request(pdfPath, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://example.test',
+      'Access-Control-Request-Headers': 'Range, If-None-Match, If-Match, If-Range',
+    },
+  })
+  assert.equal(res.status, 204)
+  const allowed = res.headers.get('access-control-allow-headers')
+  for (const header of ['Range', 'If-None-Match', 'If-Match', 'If-Range']) {
+    assert.match(allowed, new RegExp(header, 'i'))
+  }
+})
