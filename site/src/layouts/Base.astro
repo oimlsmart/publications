@@ -9,6 +9,9 @@
  */
 import { Base as ShellBase, MinisiteNav } from '@oimlsmart/site-shell'
 import SITE from '../data/site-meta'
+import { BRAND } from '../data/brand'
+import { NAV_MODEL, MINISITE_SECTIONS } from '../data/nav-config'
+import { FOOTER } from '../data/footer'
 import '../styles/app.css'
 
 interface Props {
@@ -18,21 +21,15 @@ interface Props {
   currentPath?: string
 }
 
-const NAV = [
-  { label: 'About', href: '/' },
-  { label: 'Browse', href: '/browse/' },
-  { label: 'Search', href: '/search/' },
-]
-
 const { title, description } = Astro.props
 const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title
 ---
 
-<ShellBase title={pageTitle} description={description ?? SITE.description} siteTitle="OIML SMART" externalFonts={false}>
+<ShellBase title={pageTitle} description={description ?? SITE.description} siteTitle="OIML SMART" brand={BRAND} nav={NAV_MODEL} footer={FOOTER} externalFonts={false}>
   <link rel="stylesheet" href={`${SITE.basePath}/fonts/fonts.css`} slot="head" />
   <link rel="icon" type="image/svg+xml" href={`${SITE.basePath}/favicon.svg`} slot="head" />
   <link rel="apple-touch-icon" href={`${SITE.basePath}/apple-touch-icon.png`} slot="head" />
   <slot name="head" slot="head" />
-  <MinisiteNav sections={NAV} base="/publications" />
+  <MinisiteNav sections={MINISITE_SECTIONS} base="/publications" />
   <slot />
 </ShellBase>
