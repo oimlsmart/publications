@@ -358,8 +358,9 @@ export async function handleRequest(
 
   if ((method === 'GET' || method === 'HEAD') && options.assets) {
     const first = path.split('/').filter(Boolean)[0] ?? ''
-    const apiFirst = ['v1', 'pdfs', 'pdfs-manifest.json', 'mcp', 'healthz', 'openapi.json', '.well-known']
-    if (!apiFirst.includes(first)) {
+    const apiFirst = ['v1', 'pdfs', 'pdfs-manifest.json', 'mcp', 'healthz', 'openapi.json'].includes(first)
+      || path === '/.well-known/mcp'
+    if (!apiFirst) {
       const assetUrl = new URL(`${strippedPath || '/'}${url.search}`, request.url)
       const res = await options.assets.fetch(new Request(assetUrl.toString(), request))
       const location = res.headers.get('location')

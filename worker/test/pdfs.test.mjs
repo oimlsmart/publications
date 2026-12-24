@@ -69,6 +69,9 @@ function assetStub() {
       if (url.pathname === '/' || url.pathname === '/pub/r60/') {
         return new Response('<html>Publications</html>', { status: 200, headers: { 'content-type': 'text/html' } })
       }
+      if (url.pathname === '/.well-known/security.txt') {
+        return new Response('Contact: mailto:security@oimlsmart.org\n', { status: 200, headers: { 'content-type': 'text/plain' } })
+      }
       return new Response('<html>Not found</html>', { status: 404, headers: { 'content-type': 'text/html' } })
     },
   }
@@ -87,6 +90,11 @@ test('site requests come from Worker assets while API routes stay JSON', async (
   assert.equal(missing.status, 404)
   assert.equal((await missing.json()).error, 'not_found')
   assert.deepEqual(assets.seen, ['/'])
+
+  const security = await app(new Request('https://publications.oimlsmart.org/.well-known/security.txt'), { ASSETS: assets })
+  assert.equal(security.status, 200)
+  assert.match(security.headers.get('content-type'), /text\/plain/)
+  assert.deepEqual(assets.seen, ['/', '/.well-known/security.txt'])
 })
 
 test('the /publications prefix is stripped for assets and restored on redirects', async () => {
