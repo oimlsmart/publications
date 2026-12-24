@@ -1,3 +1,7 @@
+export const SITE_URL = 'https://www.oimlsmart.org'
+export const SITE_PATH = '/publications'
+export const SITE_HOME = `${SITE_URL}${SITE_PATH}/`
+
 export interface SiteMeta {
   title: string
   description: string
